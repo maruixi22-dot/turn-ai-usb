@@ -1,0 +1,6 @@
+/data/
+/apps/*/data/
+node_modules/
+.DS_Store
+*.log
+.gitdir-path

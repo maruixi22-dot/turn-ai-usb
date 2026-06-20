@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>吞玉AI · Turn</title>
+<style>
+  body { margin:0; font-family:-apple-system,"PingFang SC",sans-serif;
+    background:#0d0d0f; color:#eee; display:flex; min-height:100vh;
+    align-items:center; justify-content:center; }
+  .card { width:520px; background:#16161a; border:1px solid #2a2a30;
+    border-radius:16px; padding:32px; }
+  h1 { font-size:1.5em; margin:0 0 4px; }
+  .brand { color:#ff6b35; }
+  .sub { color:#888; font-size:0.85em; margin-bottom:24px; }
+  .step { display:none; } .step.active { display:block; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .opt { background:#1f1f25; border:2px solid #2a2a30; border-radius:10px;
+    padding:14px; cursor:pointer; }
+  .opt.sel { border-color:#ff6b35; background:rgba(255,107,53,0.08); }
+  input { width:100%; box-sizing:border-box; background:#1f1f25;
+    border:1px solid #2a2a30; border-radius:8px; padding:12px; color:#eee;
+    font-size:1em; margin-top:8px; }
+  button { width:100%; background:#ff6b35; color:#fff; border:0;
+    border-radius:8px; padding:14px; font-size:1em; cursor:pointer;
+    margin-top:20px; }
+  button:disabled { opacity:0.4; cursor:not-allowed; }
+  .modes { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .mode { background:#1f1f25; border:2px solid #2a2a30; border-radius:12px;
+    padding:24px; text-align:center; cursor:pointer; }
+  .mode:hover { border-color:#ff6b35; }
+  .mode h3 { margin:0 0 6px; } .mode p { color:#888; font-size:0.8em; margin:0; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1><span class="brand">吞玉AI</span> · Turn</h1>
+  <div class="sub">插U盘即用的便携 AI</div>
+
+  <div class="step active" id="s1">
+    <div class="grid" id="providerGrid"></div>
+    <button id="toStep2" disabled>下一步</button>
+  </div>
+
+  <div class="step" id="s2">
+    <div class="sub">为 <b id="pName"></b> 填入 API Key（仅本地保存）</div>
+    <input id="apiKey" type="password" placeholder="sk-...">
+    <input id="baseUrl" type="text" placeholder="中转站地址（仅自定义需要）" style="display:none">
+    <button id="toStep3" disabled>下一步</button>
+  </div>
+
+  <div class="step" id="s3">
+    <div class="sub">选择启动模式</div>
+    <div class="modes">
+      <div class="mode" data-mode="hermes"><h3>Turn-Hermes</h3><p>聊天工作台</p></div>
+      <div class="mode" data-mode="openclaw"><h3>Turn-OpenClaw</h3><p>AI 助手</p></div>
+    </div>
+    <div id="status" class="sub" style="margin-top:16px;text-align:center"></div>
+  </div>
+</div>
+
+<script>
+const PROVIDERS = /*__PROVIDERS__*/;
+const state = { provider:null, apiKey:'', baseUrl:'', model:'' };
+
+const grid = document.getElementById('providerGrid');
+PROVIDERS.forEach((p) => {
+  const d = document.createElement('div');
+  d.className = 'opt'; d.textContent = p.label; d.dataset.id = p.id;
+  d.onclick = () => {
+    document.querySelectorAll('.opt').forEach((o)=>o.classList.remove('sel'));
+    d.classList.add('sel'); state.provider = p;
+    document.getElementById('toStep2').disabled = false;
+  };
+  grid.appendChild(d);
+});
+
+document.getElementById('toStep2').onclick = () => {
+  document.getElementById('pName').textContent = state.provider.label;
+  document.getElementById('baseUrl').style.display =
+    state.provider.allowCustomBaseUrl ? 'block' : 'none';
+  show('s2');
+};
+document.getElementById('apiKey').oninput = (e) => {
+  state.apiKey = e.target.value.trim();
+  document.getElementById('toStep3').disabled = state.apiKey.length < 3;
+};
+document.getElementById('baseUrl').oninput = (e) => state.baseUrl = e.target.value.trim();
+document.getElementById('toStep3').onclick = () => show('s3');
+
+document.querySelectorAll('.mode').forEach((m) => {
+  m.onclick = async () => {
+    const status = document.getElementById('status');
+    status.textContent = '正在启动 ' + m.querySelector('h3').textContent + ' …';
+    const r = await fetch('/launch', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        provider: state.provider.id, apiKey: state.apiKey,
+        baseUrl: state.baseUrl, model: state.model, mode: m.dataset.mode,
+      }),
+    }).then((r)=>r.json()).catch((e)=>({ok:false,error:e.message}));
+    status.textContent = r.ok ? '✅ 已启动，请稍候，界面将自动打开。可关闭本页。'
+      : '❌ 启动失败：' + r.error;
+  };
+});
+
+function show(id) {
+  document.querySelectorAll('.step').forEach((s)=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+</script>
+</body>
+</html>
